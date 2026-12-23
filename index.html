@@ -174,7 +174,7 @@
     result.textContent = '感情の波長を受信中…（結構時間かかります。エラーの時はもう一度試してみて。）';
 
     try {
-      const base64Data = await resizeAndToBase64(file, 800);
+      const base64Data = await resizeAndToBase64(file, 512);
 
       const response = await fetchWithRetry(GAS_URL, {
         method: 'POST',
