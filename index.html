@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>蛍光戦隊ゴスレンジャー｜もしも世界線ジェネレーター</title>
+<style>
+  :root {
+    --bg: #0f0f14;
+    --card: #1a1a24;
+    --text: #f3f4f6;
+    --accent: #ff2e93;
+    --accent-blue: #00e5ff;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 1.25rem;
+    text-align: center;
+    background: linear-gradient(90deg, var(--accent), var(--accent-blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: var(--card);
+    padding: 16px;
+    border-radius: 14px;
+    margin-bottom: 16px;
+    border: 1px solid #2a2a38;
+  }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: var(--accent-blue);
+    margin-bottom: 6px;
+    margin-top: 12px;
+  }
+  label:first-child { margin-top: 0; }
+  input[type="text"], input[type="password"], input[type="file"], select, button {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #38384a;
+    background: #252533;
+    color: #fff;
+    font-size: 1rem;
+    box-sizing: border-box;
+  }
+  #preview {
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    border-radius: 8px;
+    margin-top: 10px;
+    display: none;
+    background: #000;
+  }
+  button {
+    background: linear-gradient(90deg, #ff2e93, #7c3aed);
+    border: none;
+    font-weight: bold;
+    margin-top: 16px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(255, 46, 147, 0.35);
+  }
+  button:disabled {
+    background: #475569;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  #result {
+    white-space: pre-wrap;
+    line-height: 1.75;
+    font-size: 0.95rem;
+    min-height: 100px;
+  }
+  .note {
+    font-size: 0.75rem;
+    color: #9ca3af;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+  <h1>⚡ 蛍光戦隊ゴスレンジャー<br>もしも世界線ジェネレーター</h1>
+
+  <div class="card">
+    <label>① お題の写真を選ぶ</label>
+    <input type="file" id="imageInput" accept="image/*">
+    <div class="note">※お題に沿った会話をするよ</div>
+    <img id="preview" alt="プレビュー">
+
+    <label>② シチュエーション</label>
+    <select id="modeSelect">
+      <option value="battle">シリアス（作戦会議)</option>
+      <option value="daily">日常わちゃわちゃ</option>
+      <option value="mystery">コメディ漫才</option>
+    </select>
+
+    <label>③ 合言葉</label>
+    <input type="password" id="passcodeInput" placeholder="教えてもらった合言葉を入力">
+
+    <button id="runBtn">世界線を観測する！</button>
+  </div>
+
+  <div class="card">
+    <label>📺 観測された世界線</label>
+    <div id="result">ここにゴスレンジャーたちの掛け合いが出るよ！</div>
+  </div>
+
+<script>
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbxl8UEb5vusuEesIFf2vEjCxiW0w0q7cAxE4nCiJfCP0rD2_pw0a7smVyP8-nH4uOjzbg/exec';
+
+  const imageInput = document.getElementById('imageInput');
+  const preview = document.getElementById('preview');
+  const modeSelect = document.getElementById('modeSelect');
+  const passcodeInput = document.getElementById('passcodeInput');
+  const runBtn = document.getElementById('runBtn');
+  const result = document.getElementById('result');
+
+  passcodeInput.value = localStorage.getItem('goth_passcode') || '';
+
+  imageInput.addEventListener('change', () => {
+    const file = imageInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  async function fetchWithRetry(url, options) {
+    let lastErr;
+    for (let i = 0; i < 3; i++) {
+      try {
+        return await fetch(url, options);
+      } catch (err) {
+        lastErr = err;
+        if (i < 2) {
+          result.textContent = '感情の波長が途切れた…再受信中（' + (i + 2) + '回目）';
+          await new Promise(r => setTimeout(r, 2000));
+        }
+      }
+    }
+    throw lastErr;
+  }
+
+  runBtn.addEventListener('click', async () => {
+    const file = imageInput.files[0];
+    const passcode = passcodeInput.value.trim();
+
+    if (!file) {
+      alert('まずはお題の写真を選んでね！');
+      return;
+    }
+    if (!passcode) {
+      alert('合言葉を入れてね！');
+      return;
+    }
+
+    localStorage.setItem('goth_passcode', passcode);
+    runBtn.disabled = true;
+    result.textContent = '感情の波長を受信中…（結構時間かかります。エラーの時はもう一度試してみて。）';
+
+    try {
+      const base64Data = await resizeAndToBase64(file, 800);
+
+      const response = await fetchWithRetry(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({
+          passcode: passcode,
+          mode: modeSelect.value,
+          mimeType: 'image/jpeg',
+          image: base64Data
+        })
+      });
+
+      const data = await response.json();
+      result.textContent = data.text;
+    } catch (err) {
+      result.textContent = '通信エラー：' + err.message + '（もう一度押してみてね）';
+    } finally {
+      runBtn.disabled = false;
+    }
+  });
+
+  function resizeAndToBase64(file, maxWidth) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          resolve(dataUrl.split(',')[1]);
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+</script>
+</body>
+</html>
